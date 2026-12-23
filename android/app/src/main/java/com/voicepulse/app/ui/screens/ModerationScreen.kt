@@ -16,12 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,8 +50,7 @@ fun ModerationScreen(
     room: ChatRoom,
     currentUserId: String,
     onBack: () -> Unit,
-    onAction: (targetUid: String, action: ModAction) -> Unit,
-    onToggleSeatLock: (seatIndex: Int, locked: Boolean) -> Unit
+    onAction: (targetUid: String, action: ModAction) -> Unit
 ) {
     val isOwner = room.roleOf(currentUserId) == MemberRole.OWNER
 
@@ -78,27 +74,12 @@ fun ModerationScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text("قفل / فتح مقاعد المايك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(room.seats, key = { it.index }) { seat ->
-                        FilterChip(
-                            selected = seat.isLocked,
-                            onClick = { onToggleSeatLock(seat.index, !seat.isLocked) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (seat.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                    contentDescription = null
-                                )
-                            },
-                            label = { Text("مايك ${seat.index + 1}") }
-                        )
-                    }
-                }
-            }
-
-            item {
-                Text("الأعضاء والصلاحيات (${room.members.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    text = "الأعضاء والصلاحيات (${room.activeCount}/${room.maxMembers})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
             }
 
             items(room.members, key = { it.uid }) { member ->
@@ -134,11 +115,6 @@ fun ModerationScreen(
                                         onAction(member.uid, if (member.isMuted) ModAction.UNMUTE else ModAction.MUTE)
                                     }) {
                                         Text(if (member.isMuted) "فك الكتم" else "كتم", color = AccentEmerald)
-                                    }
-                                }
-                                item {
-                                    TextButton(onClick = { onAction(member.uid, ModAction.REMOVE_SEAT) }) {
-                                        Text("إنزال من المايك")
                                     }
                                 }
                                 item {

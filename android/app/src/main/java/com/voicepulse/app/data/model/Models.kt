@@ -19,8 +19,7 @@ enum class ModAction(val labelAr: String) {
     UNMUTE("فك الكتم"),
     KICK("طرد"),
     BAN("حظر"),
-    UNBAN("فك الحظر"),
-    REMOVE_SEAT("إنزال من المايك")
+    UNBAN("فك الحظر")
 }
 
 data class UserProfile(
@@ -92,13 +91,14 @@ data class ChatRoom(
     val moderatorIds: List<String> = emptyList(),
     val mutedIds: List<String> = emptyList(),
     val bannedIds: List<String> = emptyList(),
+    val maxMembers: Int = 25,
     val members: List<RoomMember> = emptyList(),
-    val seats: List<VoiceSeat> = List(8) { VoiceSeat(index = it) },
+    val seats: List<VoiceSeat> = emptyList(),
     val messages: List<ChatMessage> = emptyList(),
     val moderationLogs: List<ModerationLog> = emptyList()
 ) {
     val activeCount: Int get() = members.size
-    val speakersCount: Int get() = seats.count { it.userId != null }
+    val isFull: Boolean get() = members.size >= maxMembers
 
     fun roleOf(uid: String): MemberRole = when {
         uid == ownerId -> MemberRole.OWNER
@@ -139,15 +139,15 @@ object DefaultCatalog {
         GiftItem("rose", "Rose", "وردة", "🌹", 10, "common"),
         GiftItem("coffee", "Arabic Coffee", "قهوة عربية", "☕", 25, "common"),
         GiftItem("heart", "Spark Heart", "قلب متألق", "💖", 50, "rare"),
-        GiftItem("mic_gold", "Golden Mic", "مايك ذهبي", "🎤", 120, "rare"),
+        GiftItem("star", "Golden Star", "نجمة ذهبية", "⭐", 120, "rare"),
         GiftItem("crown", "Royal Crown", "تاج ملكي", "👑", 300, "epic"),
         GiftItem("rocket", "Star Rocket", "صاروخ النجوم", "🚀", 500, "legendary")
     )
 
     val categories = listOf(
         "all" to "الكل",
-        "voice" to "صوتيات",
         "general" to "عام",
+        "social" to "تعارف",
         "gaming" to "ألعاب",
         "music" to "موسيقى",
         "tech" to "تقنية"

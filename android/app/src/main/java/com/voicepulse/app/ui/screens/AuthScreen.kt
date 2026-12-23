@@ -85,14 +85,14 @@ fun AuthScreen(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "نبض الصوت • VoicePulse",
+            text = "غرف الدردشة • Chat",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "غرف صوتية ودردشة مباشرة وهدايا ومحادثات خاصة",
+            text = "غرف دردشة نصية (حتى 25 شخص) وهدايا ومحادثات خاصة",
             style = MaterialTheme.typography.bodyMedium,
             color = TextMuted
         )

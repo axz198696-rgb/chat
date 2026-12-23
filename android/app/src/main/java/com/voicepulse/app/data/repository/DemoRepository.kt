@@ -30,7 +30,7 @@ class DemoRepository : AppRepository {
     override val currentUser: StateFlow<UserProfile?> = _currentUser.asStateFlow()
 
     private val sampleUsers = listOf(
-        UserProfile("u_sara", "سارة", "على المايك 🎤", "مهتمة بالبودكاست والتقنية", coins = 1200),
+        UserProfile("u_sara", "سارة", "متصلة الآن", "مهتمة بالدردشة والتقنية", coins = 1200),
         UserProfile("u_omar", "عمر", "متصل الآن", "لاعب ألعاب جماعية ومدير غرف", coins = 860),
         UserProfile("u_lina", "لينا", "مشغولة", "تصميم واجهات وتجربة مستخدم", coins = 640),
         UserProfile("u_youssef", "يوسف", "متصل الآن", "مطور أندرويد Kotlin & Compose", coins = 980)
@@ -58,7 +58,7 @@ class DemoRepository : AppRepository {
                 id = "dm_u_sara",
                 peerId = "u_sara",
                 peerName = "سارة",
-                peerStatus = "على المايك 🎤",
+                peerStatus = "متصلة الآن",
                 messages = listOf(
                     DirectMessage(
                         id = "dm_1",
@@ -188,6 +188,9 @@ class DemoRepository : AppRepository {
             ?: return Result.failure(IllegalArgumentException("الغرفة غير موجودة"))
         if (current.uid in target.bannedIds) {
             return Result.failure(IllegalStateException("أنت محظور من دخول هذه الغرفة"))
+        }
+        if (target.members.none { it.uid == current.uid } && target.members.size >= target.maxMembers) {
+            return Result.failure(IllegalStateException("الغرفة ممتلئة (الحد الأقصى ${target.maxMembers} شخص)"))
         }
         val updated = target.copy(
             members = if (target.members.any { it.uid == current.uid }) {
@@ -447,9 +450,6 @@ class DemoRepository : AppRepository {
                 seats = updated.seats.map { if (it.userId == targetUid) VoiceSeat(it.index, isLocked = it.isLocked) else it }
             )
             ModAction.UNBAN -> updated = updated.copy(bannedIds = updated.bannedIds - targetUid)
-            ModAction.REMOVE_SEAT -> updated = updated.copy(
-                seats = updated.seats.map { if (it.userId == targetUid) VoiceSeat(it.index, isLocked = it.isLocked) else it }
-            )
         }
         updated = updated.copy(
             members = updated.members.map { m ->
@@ -479,41 +479,33 @@ class DemoRepository : AppRepository {
         return listOf(
             ChatRoom(
                 id = "room_diwaniya",
-                title = "ديوانية العرب الصوتية",
-                category = "voice",
-                description = "غرفة صوتية يومية للتعارف والنقاشات الهادئة — يمكنك تجربتها كمالك للغرفة",
+                title = "ديوانية العرب",
+                category = "general",
+                description = "غرفة دردشة نصية يومية للتعارف والنقاشات (حتى 25 شخص) — يمكنك تجربتها كمالك للغرفة",
                 ownerId = "u_me",
                 moderatorIds = listOf("u_sara"),
+                maxMembers = 25,
                 members = listOf(
                     RoomMember("u_sara", "سارة", role = MemberRole.MODERATOR),
                     RoomMember("u_omar", "عمر", role = MemberRole.MEMBER),
                     RoomMember("u_lina", "لينا", role = MemberRole.MEMBER)
                 ),
-                seats = List(8) { i ->
-                    when (i) {
-                        0 -> VoiceSeat(0, "u_sara", "سارة", isMuted = false, isSpeaking = true)
-                        1 -> VoiceSeat(1, "u_omar", "عمر", isMuted = true, isSpeaking = false)
-                        else -> VoiceSeat(i)
-                    }
-                },
                 messages = listOf(
-                    ChatMessage("m1", "room_diwaniya", "u_sara", "سارة", MemberRole.MODERATOR, MessageType.TEXT, "أهلاً بالجميع في الديوانية! اضغط على أي مقعد فارغ للتحدث.", createdAt = now),
-                    ChatMessage("m2", "room_diwaniya", "u_omar", "عمر", MemberRole.MEMBER, MessageType.TEXT, "مساء النور، الصوت واضح جداً اليوم.", createdAt = now)
+                    ChatMessage("m1", "room_diwaniya", "u_sara", "سارة", MemberRole.MODERATOR, MessageType.TEXT, "أهلاً بالجميع في الديوانية! الغرفة تتسع لـ 25 شخص.", createdAt = now),
+                    ChatMessage("m2", "room_diwaniya", "u_omar", "عمر", MemberRole.MEMBER, MessageType.TEXT, "مساء النور، سعيد بتواجدي معكم!", createdAt = now)
                 )
             ),
             ChatRoom(
                 id = "room_gaming",
                 title = "ملتقى الألعاب والبطولات",
                 category = "gaming",
-                description = "تنسيق فرق ومباريات وتحديات ليلية",
+                description = "تنسيق فرق ومباريات وتحديات ليلية (حتى 25 شخص)",
                 ownerId = "u_omar",
+                maxMembers = 25,
                 members = listOf(
                     RoomMember("u_omar", "عمر", role = MemberRole.OWNER),
                     RoomMember("u_youssef", "يوسف", role = MemberRole.MEMBER)
                 ),
-                seats = List(8) { i ->
-                    if (i == 0) VoiceSeat(0, "u_omar", "عمر", isSpeaking = true) else VoiceSeat(i)
-                },
                 messages = listOf(
                     ChatMessage("m3", "room_gaming", "u_omar", "عمر", MemberRole.OWNER, MessageType.TEXT, "مين جاهز لجولة الليلة؟", createdAt = now)
                 )
@@ -522,17 +514,33 @@ class DemoRepository : AppRepository {
                 id = "room_tech",
                 title = "مقهى التقنية والمبرمجين",
                 category = "tech",
-                description = "نقاشات Android وKotlin وWebRTC وFirebase",
+                description = "نقاشات Android وKotlin وNode.js وFirebase (حتى 25 شخص)",
                 ownerId = "u_youssef",
+                maxMembers = 25,
                 members = listOf(
                     RoomMember("u_youssef", "يوسف", role = MemberRole.OWNER),
                     RoomMember("u_lina", "لينا", role = MemberRole.MEMBER)
                 ),
-                seats = List(8) { i ->
-                    if (i == 0) VoiceSeat(0, "u_youssef", "يوسف", isSpeaking = true) else VoiceSeat(i)
-                },
                 messages = listOf(
                     ChatMessage("m4", "room_tech", "u_youssef", "يوسف", MemberRole.OWNER, MessageType.TEXT, "نرحب بأي سؤال عن Jetpack Compose أو Node.js!", createdAt = now)
+                )
+            ),
+            ChatRoom(
+                id = "room_full_demo",
+                title = "مجلس المساء (تجربة غرفة ممتلئة)",
+                category = "social",
+                description = "مثال لغرفة وصلت للحد الأقصى 25 شخص لاختبار منع الدخول",
+                ownerId = "demo_member_1",
+                maxMembers = 25,
+                members = (1..25).map { idx ->
+                    RoomMember(
+                        uid = "demo_member_$idx",
+                        displayName = "عضو $idx",
+                        role = if (idx == 1) MemberRole.OWNER else MemberRole.MEMBER
+                    )
+                },
+                messages = listOf(
+                    ChatMessage("m5", "room_full_demo", "demo_member_1", "عضو 1", MemberRole.OWNER, MessageType.TEXT, "اكتمل العدد 25/25 داخل الغرفة.", createdAt = now)
                 )
             )
         )

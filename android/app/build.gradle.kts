@@ -17,8 +17,8 @@ android {
         applicationId = "com.voicepulse.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         // Default Node.js Socket.IO server URL for Android emulator (10.0.2.2 -> host localhost:4000)
         buildConfigField("String", "SIGNALING_SERVER_URL", "\"http://10.0.2.2:4000\"")

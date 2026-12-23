@@ -19,8 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.voicepulse.app.data.model.ChatRoom
 import com.voicepulse.app.data.model.DefaultCatalog
 import com.voicepulse.app.ui.theme.AccentCyan
+import com.voicepulse.app.ui.theme.AccentDanger
 import com.voicepulse.app.ui.theme.AccentEmerald
 import com.voicepulse.app.ui.theme.AccentGold
 import com.voicepulse.app.ui.theme.AccentPurple
@@ -102,8 +103,8 @@ fun RoomsHomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("غرف الدردشة والصوت", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("${filtered.size} غرفة نشطة الآن", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("غرف الدردشة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("${filtered.size} غرفة • الحد الأقصى 25 شخص بكل غرفة", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
                 Row(
                     modifier = Modifier
@@ -120,7 +121,7 @@ fun RoomsHomeScreen(
                 value = searchQuery,
                 onValueChange = onSearchChanged,
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("ابحث عن غرفة...") },
+                placeholder = { Text("ابحث عن غرفة دردشة...") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -163,6 +164,7 @@ fun RoomsHomeScreen(
 @Composable
 private fun RoomCard(room: ChatRoom, onClick: () -> Unit) {
     val categoryLabel = DefaultCatalog.categories.find { it.first == room.category }?.second ?: room.category
+    val capacityColor = if (room.isFull) AccentDanger else AccentEmerald
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -208,14 +210,19 @@ private fun RoomCard(room: ChatRoom, onClick: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Groups, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Groups, contentDescription = null, tint = capacityColor, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("${room.activeCount} متصل", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    Text(
+                        text = if (room.isFull) "${room.activeCount}/${room.maxMembers} (ممتلئة)" else "${room.activeCount}/${room.maxMembers} شخص",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = capacityColor,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Mic, contentDescription = null, tint = AccentEmerald, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("${room.speakersCount}/8 على المايك", style = MaterialTheme.typography.labelSmall, color = AccentEmerald)
+                    Text("${room.messages.size} رسالة", style = MaterialTheme.typography.labelSmall, color = Color.White)
                 }
             }
         }
@@ -229,11 +236,11 @@ private fun CreateRoomDialog(
 ) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("voice") }
+    var category by remember { mutableStateOf("general") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إنشاء غرفة جديدة") },
+        title = { Text("إنشاء غرفة دردشة جديدة") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -248,6 +255,11 @@ private fun CreateRoomDialog(
                     onValueChange = { description = it },
                     label = { Text("وصف مختصر") },
                     modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "السعة القصوى: 25 شخص داخل الغرفة",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AccentCyan
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(DefaultCatalog.categories.filter { it.first != "all" }) { (id, label) ->

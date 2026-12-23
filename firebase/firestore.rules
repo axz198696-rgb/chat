@@ -65,7 +65,8 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 2
-        && request.resource.data.title.size() <= 60;
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.maxMembers == 25;
       allow update: if isRoomModerator(roomId)
         && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if isRoomOwner(roomId);

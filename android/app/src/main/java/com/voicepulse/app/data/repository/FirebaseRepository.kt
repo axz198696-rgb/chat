@@ -126,11 +126,12 @@ class FirebaseRepository : AppRepository {
                     "moderatorIds" to emptyList<String>(),
                     "mutedIds" to emptyList<String>(),
                     "bannedIds" to emptyList<String>(),
+                    "maxMembers" to 25,
                     "activeCount" to 1,
                     "createdAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-            ChatRoom(id = docRef.id, title = title.trim(), category = category, description = description.trim(), ownerId = uid)
+            ChatRoom(id = docRef.id, title = title.trim(), category = category, description = description.trim(), ownerId = uid, maxMembers = 25)
         }
 
     override suspend fun joinRoom(roomId: String): Result<ChatRoom> =

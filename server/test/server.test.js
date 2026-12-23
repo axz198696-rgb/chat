@@ -20,8 +20,8 @@ function emitAck(socket, event, payload) {
   });
 }
 
-test("VoicePulse real-time server end-to-end flows", async (t) => {
-  const { httpServer, io } = await createAppServer({ port: 0, dataFile: "", authMode: "dev" });
+test("chat server text rooms, 25-member cap, DMs, gifts, and moderation", async (t) => {
+  const { httpServer, io, store } = await createAppServer({ port: 0, dataFile: "", authMode: "dev" });
   await new Promise((resolve) => httpServer.listen(0, resolve));
   const addr = httpServer.address();
   const baseUrl = `http://127.0.0.1:${addr.port}`;
@@ -44,46 +44,29 @@ test("VoicePulse real-time server end-to-end flows", async (t) => {
   const giftsRes = await fetch(`${baseUrl}/api/catalog/gifts`).then((r) => r.json());
   assert.ok(giftsRes.gifts.length >= 6);
 
-  // 2. Room creation & joining
+  // 2. Text chat room creation & joining
   const created = await emitAck(owner.socket, "room:create", {
-    title: "غرفة تجربة",
-    category: "voice",
+    title: "غرفة دردشة",
+    category: "general",
     description: "اختبار حي",
   });
   assert.equal(created.ok, true);
+  assert.equal(created.room.maxMembers, 25);
+  assert.equal(created.room.isFull, false);
   const roomId = created.room.id;
 
   assert.equal((await emitAck(owner.socket, "room:join", { roomId })).ok, true);
   assert.equal((await emitAck(mod.socket, "room:join", { roomId })).ok, true);
   assert.equal((await emitAck(guest.socket, "room:join", { roomId })).ok, true);
 
-  // 3. Text chat
+  // 3. Text chat messaging
   const msgPromise = new Promise((resolve) => guest.socket.once("room:message", resolve));
   const sentMsg = await emitAck(owner.socket, "room:message", { roomId, text: "أهلاً بكم!" });
   assert.equal(sentMsg.ok, true);
   const receivedMsg = await msgPromise;
   assert.equal(receivedMsg.text, "أهلاً بكم!");
 
-  // 4. Mic seats & seat lock permissions
-  assert.equal((await emitAck(guest.socket, "seat:lock", { roomId, seatIndex: 0, locked: true })).ok, false);
-  assert.equal((await emitAck(owner.socket, "seat:lock", { roomId, seatIndex: 0, locked: true })).ok, true);
-  assert.equal((await emitAck(guest.socket, "seat:take", { roomId, seatIndex: 0 })).ok, false);
-  assert.equal((await emitAck(guest.socket, "seat:take", { roomId, seatIndex: 1 })).ok, true);
-  assert.equal((await emitAck(owner.socket, "seat:take", { roomId, seatIndex: 2 })).ok, true);
-
-  // 5. WebRTC signaling relay between peers in same room
-  const offerReceived = new Promise((resolve) => guest.socket.once("webrtc:offer", resolve));
-  const offerAck = await emitAck(owner.socket, "webrtc:offer", {
-    roomId,
-    targetUid: "u_guest",
-    data: { type: "offer", sdp: "v=0-fake-test-sdp" },
-  });
-  assert.equal(offerAck.ok, true);
-  const relayed = await offerReceived;
-  assert.equal(relayed.fromUid, "u_owner");
-  assert.equal(relayed.data.sdp, "v=0-fake-test-sdp");
-
-  // 6. Direct messages (1-on-1)
+  // 4. Direct messages (1-on-1)
   const dmOpen = await emitAck(owner.socket, "dm:open", { peerUid: "u_guest" });
   assert.equal(dmOpen.ok, true);
   const dmReceived = new Promise((resolve) => guest.socket.once("dm:message", resolve));
@@ -92,7 +75,7 @@ test("VoicePulse real-time server end-to-end flows", async (t) => {
   const dmEvt = await dmReceived;
   assert.equal(dmEvt.message.text, "رسالة خاصة");
 
-  // 7. Virtual gifts & atomic wallet balance
+  // 5. Virtual gifts & atomic wallet balance
   const giftRes = await emitAck(owner.socket, "gift:send", {
     roomId,
     receiverId: "u_guest",
@@ -102,14 +85,14 @@ test("VoicePulse real-time server end-to-end flows", async (t) => {
   assert.equal(giftRes.senderCoins, 450);
   assert.equal(giftRes.receiverCoins, 550);
 
-  // 8. Daily bonus & duplicate claim guard
+  // 6. Daily bonus & duplicate claim guard
   const bonus1 = await emitAck(owner.socket, "wallet:claim_bonus", {});
   assert.equal(bonus1.ok, true);
   assert.equal(bonus1.coins, 550);
   const bonus2 = await emitAck(owner.socket, "wallet:claim_bonus", {});
   assert.equal(bonus2.ok, false);
 
-  // 9. Moderation: promote mod, mute guest, prevent guest from muting owner, ban guest
+  // 7. Moderation: promote mod, mute guest, prevent guest from muting owner, ban guest
   assert.equal(
     (await emitAck(owner.socket, "mod:action", { roomId, targetId: "u_mod", action: "PROMOTE_MOD" })).ok,
     true
@@ -128,4 +111,26 @@ test("VoicePulse real-time server end-to-end flows", async (t) => {
     true
   );
   assert.equal((await emitAck(guest.socket, "room:join", { roomId })).ok, false);
+
+  // 8. Enforce strict 25-member maximum capacity
+  const capRoom = await emitAck(owner.socket, "room:create", {
+    title: "غرفة بسعة 25",
+    category: "social",
+  });
+  assert.equal(capRoom.ok, true);
+  for (let i = 1; i <= 25; i++) {
+    store.ensureUser({ uid: `cap_u_${i}`, displayName: `عضو ${i}` });
+    const detail = store.joinRoom(capRoom.room.id, `cap_u_${i}`);
+    assert.equal(detail.activeCount, i);
+  }
+  const summary = store.listRooms().find((r) => r.id === capRoom.room.id);
+  assert.equal(summary.isFull, true);
+  assert.equal(summary.activeCount, 25);
+
+  // 26th unique member must be rejected
+  store.ensureUser({ uid: "cap_u_26", displayName: "عضو 26" });
+  assert.throws(() => store.joinRoom(capRoom.room.id, "cap_u_26"), /Room is full/);
+
+  // An already joined member can re-enter idempotently
+  assert.equal(store.joinRoom(capRoom.room.id, "cap_u_1").activeCount, 25);
 });

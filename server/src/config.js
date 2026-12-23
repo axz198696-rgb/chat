@@ -18,6 +18,7 @@ export function loadConfig(overrides = {}) {
     iceServers: iceUrls.map((urls) => ({ urls })),
     defaultCoins: 500,
     dailyBonusCoins: 100,
-    seatsPerRoom: 8,
+    maxMembersPerRoom: Number(overrides.maxMembersPerRoom ?? process.env.MAX_MEMBERS_PER_ROOM ?? 25),
+    seatsPerRoom: 0,
   };
 }

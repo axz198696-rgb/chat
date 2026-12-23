@@ -23,14 +23,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -56,7 +54,7 @@ import com.voicepulse.app.data.model.GiftItem
 import com.voicepulse.app.data.model.MemberRole
 import com.voicepulse.app.data.model.MessageType
 import com.voicepulse.app.ui.components.RoleBadge
-import com.voicepulse.app.ui.components.VoiceSeatCard
+import com.voicepulse.app.ui.components.UserAvatar
 import com.voicepulse.app.ui.theme.AccentCyan
 import com.voicepulse.app.ui.theme.AccentDanger
 import com.voicepulse.app.ui.theme.AccentEmerald
@@ -74,20 +72,19 @@ fun VoiceChatRoomScreen(
     currentUserId: String,
     userCoins: Int,
     gifts: List<GiftItem>,
-    isMicMuted: Boolean,
     onBack: () -> Unit,
-    onSeatClicked: (Int) -> Unit,
-    onToggleMicMute: () -> Unit,
     onSendMessage: (String) -> Unit,
     onSendGift: (receiverId: String, giftId: String) -> Unit,
     onOpenModeration: () -> Unit
 ) {
     var messageInput by remember { mutableStateOf("") }
     var showGiftSheet by remember { mutableStateOf(false) }
+    var showMembersSheet by remember { mutableStateOf(false) }
 
     val myRole = room.roleOf(currentUserId)
-    val isSeated = room.seats.any { it.userId == currentUserId }
     val isMod = myRole != MemberRole.MEMBER
+    val capacityProgress = (room.activeCount.toFloat() / room.maxMembers.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val capacityColor = if (room.isFull) AccentDanger else AccentEmerald
 
     Scaffold(
         containerColor = MidnightBg,
@@ -97,7 +94,11 @@ fun VoiceChatRoomScreen(
                 title = {
                     Column {
                         Text(room.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("${room.activeCount} متصل • ${room.speakersCount}/8 على المايك", style = MaterialTheme.typography.labelSmall, color = AccentEmerald)
+                        Text(
+                            text = if (room.isFull) "${room.activeCount}/${room.maxMembers} شخص (ممتلئة)" else "${room.activeCount}/${room.maxMembers} شخص داخل الغرفة",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = capacityColor
+                        )
                     }
                 },
                 navigationIcon = {
@@ -106,6 +107,9 @@ fun VoiceChatRoomScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showMembersSheet = true }) {
+                        Icon(Icons.Rounded.Groups, contentDescription = "الأعضاء", tint = AccentCyan)
+                    }
                     if (isMod) {
                         IconButton(onClick = onOpenModeration) {
                             Icon(Icons.Rounded.AdminPanelSettings, contentDescription = "الإشراف", tint = AccentGold)
@@ -121,35 +125,37 @@ fun VoiceChatRoomScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 12.dp)
         ) {
-            Spacer(Modifier.height(10.dp))
-            // 8 Mic Seats Grid (2 rows x 4 columns)
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-                modifier = Modifier.fillMaxWidth()
+            // Compact room capacity bar (X / 25)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 6.dp)
+                    .background(SurfaceCard, RoundedCornerShape(12.dp))
+                    .clickable { showMembersSheet = true }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (row in 0 until 2) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            for (col in 0 until 4) {
-                                val seat = room.seats[row * 4 + col]
-                                VoiceSeatCard(
-                                    seat = seat,
-                                    isMe = seat.userId == currentUserId,
-                                    onClick = { onSeatClicked(seat.index) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
+                Icon(Icons.Rounded.Groups, contentDescription = null, tint = capacityColor, modifier = Modifier.size(18.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("غرفة دردشة نصية", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        Text("${room.activeCount} / ${room.maxMembers}", style = MaterialTheme.typography.labelSmall, color = capacityColor, fontWeight = FontWeight.Bold)
                     }
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { capacityProgress },
+                        color = capacityColor,
+                        trackColor = SurfaceElevated,
+                        modifier = Modifier.fillMaxWidth().height(5.dp)
+                    )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-            // Chat Messages Stream
+            // Full-height text chat messages stream
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 4.dp),
+                contentPadding = PaddingValues(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(room.messages, key = { it.id }) { msg ->
@@ -157,7 +163,7 @@ fun VoiceChatRoomScreen(
                 }
             }
 
-            // Bottom composer & voice/gift bar
+            // Bottom composer & gift bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -165,22 +171,6 @@ fun VoiceChatRoomScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (isSeated) {
-                    IconButton(
-                        onClick = onToggleMicMute,
-                        modifier = Modifier.background(
-                            if (isMicMuted) AccentDanger.copy(alpha = 0.2f) else AccentEmerald.copy(alpha = 0.2f),
-                            RoundedCornerShape(12.dp)
-                        )
-                    ) {
-                        Icon(
-                            imageVector = if (isMicMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                            contentDescription = "حالة المايك",
-                            tint = if (isMicMuted) AccentDanger else AccentEmerald
-                        )
-                    }
-                }
-
                 IconButton(
                     onClick = { showGiftSheet = true },
                     modifier = Modifier.background(AccentGold.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
@@ -210,6 +200,41 @@ fun VoiceChatRoomScreen(
                     modifier = Modifier.background(AccentPurple, RoundedCornerShape(12.dp))
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "إرسال", tint = Color.White)
+                }
+            }
+        }
+    }
+
+    if (showMembersSheet) {
+        ModalBottomSheet(onDismissRequest = { showMembersSheet = false }, containerColor = SurfaceCard) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "الأعضاء المتواجدون (${room.activeCount}/${room.maxMembers})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(room.members, key = { it.uid }) { member ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SurfaceElevated, RoundedCornerShape(12.dp))
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            UserAvatar(member.displayName, size = 36.dp)
+                            Text(member.displayName, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            if (member.isMuted) {
+                                Text("مكتوم", color = AccentDanger, style = MaterialTheme.typography.labelSmall)
+                            }
+                            RoleBadge(member.role)
+                        }
+                    }
                 }
             }
         }

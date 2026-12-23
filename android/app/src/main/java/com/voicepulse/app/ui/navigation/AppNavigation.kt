@@ -86,7 +86,6 @@ fun VoicePulseRoot(viewModel: AppViewModel) {
     val transactions by viewModel.transactions.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val isMicMuted by viewModel.isMicMuted.collectAsState()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -148,13 +147,10 @@ fun VoicePulseRoot(viewModel: AppViewModel) {
                     currentUserId = user.uid,
                     userCoins = user.coins,
                     gifts = gifts,
-                    isMicMuted = isMicMuted,
                     onBack = {
                         viewModel.leaveRoom(roomId)
                         navController.popBackStack()
                     },
-                    onSeatClicked = { seatIdx -> viewModel.onSeatClicked(roomId, seatIdx) },
-                    onToggleMicMute = { viewModel.toggleMicMute(roomId) },
                     onSendMessage = { text -> viewModel.sendRoomMessage(roomId, text) },
                     onSendGift = { receiverId, giftId -> viewModel.sendGift(roomId, receiverId, giftId) },
                     onOpenModeration = { navController.navigate("moderation/$roomId") }
@@ -171,8 +167,7 @@ fun VoicePulseRoot(viewModel: AppViewModel) {
                     room = room,
                     currentUserId = user.uid,
                     onBack = { navController.popBackStack() },
-                    onAction = { targetUid, action -> viewModel.applyModeration(roomId, targetUid, action) },
-                    onToggleSeatLock = { seatIdx, locked -> viewModel.toggleSeatLock(roomId, seatIdx, locked) }
+                    onAction = { targetUid, action -> viewModel.applyModeration(roomId, targetUid, action) }
                 )
             }
 

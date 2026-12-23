@@ -51,7 +51,7 @@ export class AppStore {
     this.users.set(systemOwner.uid, systemOwner);
 
     const starterRooms = [
-      { title: "ديوانية العرب الصوتية", category: "voice", description: "دردشة صوتية يومية وترحيب بالأعضاء الجدد" },
+      { title: "ديوانية العرب", category: "general", description: "غرفة دردشة نصية يومية وترحيب بالأعضاء الجدد (حتى 25 شخص)" },
       { title: "ملتقى الألعاب والبطولات", category: "gaming", description: "تنسيق مباريات وتحديات الألعاب الجماعية" },
       { title: "مقهى التقنية والمبرمجين", category: "tech", description: "نقاشات البرمجة والتطبيقات والذكاء الاصطناعي" },
     ];
@@ -179,6 +179,7 @@ export class AppStore {
       moderatorIds: [],
       mutedIds: [],
       bannedIds: [],
+      maxMembers: this.config.maxMembersPerRoom,
       members: [],
       seats: makeEmptySeats(this.config.seatsPerRoom),
       messages: [],
@@ -200,14 +201,16 @@ export class AppStore {
   }
 
   serializeRoomSummary(room) {
+    const maxMembers = room.maxMembers ?? this.config.maxMembersPerRoom;
     return {
       id: room.id,
       title: room.title,
       category: room.category,
       description: room.description,
       ownerId: room.ownerId,
+      maxMembers,
       activeCount: room.members.length,
-      speakersCount: room.seats.filter((s) => s.userId !== null).length,
+      isFull: room.members.length >= maxMembers,
       createdAt: room.createdAt,
     };
   }
@@ -248,7 +251,13 @@ export class AppStore {
     const room = this.rooms.get(roomId);
     if (!room) throw new Error("Room not found");
     if (room.bannedIds.includes(uid)) throw new Error("You are banned from this room");
-    if (!room.members.includes(uid)) room.members.push(uid);
+    const maxMembers = room.maxMembers ?? this.config.maxMembersPerRoom;
+    if (!room.members.includes(uid)) {
+      if (room.members.length >= maxMembers) {
+        throw new Error(`Room is full (max ${maxMembers} members)`);
+      }
+      room.members.push(uid);
+    }
     return this.serializeRoomDetail(room);
   }
 

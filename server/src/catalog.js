@@ -9,7 +9,7 @@ export const GIFT_CATALOG = [
 
 export const ROOM_CATEGORIES = [
   { id: "general", label: "General", labelAr: "عام" },
-  { id: "voice", label: "Voice Rooms", labelAr: "صوتيات" },
+  { id: "social", label: "Social", labelAr: "تعارف" },
   { id: "gaming", label: "Gaming", labelAr: "ألعاب" },
   { id: "music", label: "Music", labelAr: "موسيقى" },
   { id: "tech", label: "Tech", labelAr: "تقنية" },
