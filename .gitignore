@@ -1,0 +1,20 @@
+# Node / Server
+node_modules/
+server/.env
+server/data/
+*.log
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/**/build/
+android/.idea/
+android/*.iml
+android/captures/
+android/app/google-services.json
+*.keystore
+*.jks
+
+# OS / Misc
+.DS_Store
+Thumbs.db

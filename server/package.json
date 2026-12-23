@@ -1,0 +1,23 @@
+{
+  "name": "voicepulse-server",
+  "version": "1.0.0",
+  "description": "Real-time Socket.IO & WebRTC signaling server for VoicePulse (clean-room voice rooms & chat backend)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/server.test.js",
+    "check": "node --check src/index.js && node --check src/config.js && node --check src/auth.js && node --check src/catalog.js && node --check src/store.js && node --check src/socketHandlers.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}
